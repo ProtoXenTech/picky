@@ -8,20 +8,24 @@ body.picky-picker-active * {
     cursor: none !important;
 }
 
-/* Thin Transparent Circle Target (48px) */
+/* Thin Transparent Circle Target (48px) - GPU Composited */
 #picky-color-circle {
     position: fixed;
+    top: 0;
+    left: 0;
     width: 48px;
     height: 48px;
     border-radius: 50%;
     background: transparent !important;
     border: 1px solid #ffffff;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
     pointer-events: none;
     z-index: 2147483646;
     display: none;
     overflow: visible;
-    transition: transform 0.02s ease-out;
+    will-change: transform;
+    transition: none !important;
+    transform: translate3d(-100px, -100px, 0);
 }
 
 .picky-reticle-ring {
@@ -78,7 +82,7 @@ body.picky-picker-active * {
     transform: translateY(-50%);
 }
 
-/* Dynamic Center Target Point (reflects sampled pixel color) */
+/* Dynamic Center Target Point (instant pixel color update) */
 .picky-target-center {
     position: absolute;
     width: 6px;
@@ -90,19 +94,19 @@ body.picky-picker-active * {
     left: 50%;
     transform: translate(-50%, -50%);
     background-color: transparent;
-    transition: background-color 0.04s ease;
+    transition: none !important;
 }
 
 /* Live Floating Color Preview Badge */
 #picky-preview-badge {
     position: absolute;
-    top: 56px;
+    top: 54px;
     left: 50%;
     transform: translateX(-50%);
     background: #18181b;
     border: 1px solid #3f3f46;
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: 5px 9px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -110,6 +114,7 @@ body.picky-picker-active * {
     pointer-events: none;
     white-space: nowrap;
     z-index: 2147483647;
+    transition: none !important;
 }
 
 .picky-preview-swatch {
@@ -120,7 +125,7 @@ body.picky-picker-active * {
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
     flex-shrink: 0;
     background-color: transparent;
-    transition: background-color 0.04s ease;
+    transition: none !important;
 }
 
 .picky-preview-info {
@@ -148,21 +153,21 @@ body.picky-picker-active * {
 /* Flash animation on selection */
 @keyframes pickyFlash {
     0% {
-        transform: scale(1);
+        transform: translate3d(var(--x, 0), var(--y, 0), 0) scale(1);
         box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.8);
     }
     50% {
-        transform: scale(1.2);
+        transform: translate3d(var(--x, 0), var(--y, 0), 0) scale(1.2);
         box-shadow: 0 0 0 12px rgba(99, 102, 241, 0.4);
     }
     100% {
-        transform: scale(1);
+        transform: translate3d(var(--x, 0), var(--y, 0), 0) scale(1);
         box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
     }
 }
 
 #picky-color-circle.flash {
-    animation: pickyFlash 0.3s ease-out;
+    animation: pickyFlash 0.25s ease-out;
 }
 
 /* Typography Hover Highlight */
@@ -170,7 +175,7 @@ body.picky-picker-active * {
     outline: 2px solid #ec4899 !important;
     outline-offset: 2px !important;
     cursor: text !important;
-    transition: outline 0.15s ease-out;
+    transition: outline 0.1s ease-out;
 }
 
 /* Typography Floating Tooltip */
@@ -188,6 +193,8 @@ body.picky-picker-active * {
     pointer-events: none;
     display: none;
     max-width: 280px;
+    will-change: transform;
+    transition: none !important;
 }
 
 .picky-tooltip-title {
@@ -223,7 +230,7 @@ body.picky-picker-active * {
     z-index: 2147483647;
     opacity: 0;
     pointer-events: auto;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
 }
 
 #picky-hud-toast.show {
