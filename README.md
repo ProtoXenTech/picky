@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ProtoXenTech/picky/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" alt="License"></a>
+  <a href="https://github.com/ProtoXenTech/picky/actions/workflows/ci.yml"><img src="https://github.com/ProtoXenTech/picky/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI Status"></a>
+  <a href="https://github.com/ProtoXenTech/picky/releases"><img src="https://img.shields.io/github/v/release/ProtoXenTech/picky?style=flat-square&color=6366f1" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/manifest-v3-6366f1.svg?style=flat-square" alt="Manifest V3">
   <img src="https://img.shields.io/badge/dependencies-0-success.svg?style=flat-square" alt="0 Dependencies">
   <img src="https://img.shields.io/badge/privacy-100%25%20local-ec4899.svg?style=flat-square" alt="100% Local">
@@ -17,7 +18,7 @@
 
 ## Key Features
 
-- **Precision Color Loupe:** Interactive 68px magnifying loupe following your cursor with live HEX readout, center target dot, and crosshairs.
+- **Precision Color Loupe:** Interactive 48px magnifying reticle following your cursor with live HEX readout, center target point, and 1px hairlines.
 - **Typography & Font Inspector:** Hover text boundary highlight, floating font info tooltip, and comprehensive typography analysis (font family, size, weight, line-height, letter-spacing, color).
 - **Instant Copying & HUD Feedback:** Automatically copies values to clipboard with smooth tactile on-screen HUD toast notifications.
 - **Color & Font History:** Persists recent colors and typography items locally using `chrome.storage.local`.
@@ -40,6 +41,7 @@
 | **Security & CSP** | Zero dynamic code evaluation (`eval` / `new Function`), 100% CSP compliant |
 | **Permissions** | `activeTab`, `scripting`, `storage` (Least-Privilege Model) |
 | **Testing** | Node.js Test Runner (`node:test`, `node:assert`) |
+| **CI/CD** | GitHub Actions Automated Testing & Release Pipeline |
 
 ---
 
@@ -67,13 +69,29 @@ pnpm test
 pnpm run build
 ```
 
-The build script validates the manifest and assets, producing `dist/picky-v1.0.0.zip` ready for the Chrome Web Store.
+---
+
+## Automated CI/CD & Releases
+
+This project utilizes GitHub Actions for automated continuous integration and release delivery:
+
+- **CI Workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)):**
+  - Triggers on every push and pull request to `dev` and `main`.
+  - Runs automated test validation, builds the extension package, and generates downloadable unpacked and ZIP artifacts.
+- **Release Workflow ([.github/workflows/release.yml](.github/workflows/release.yml)):**
+  - Triggers on version tags (`v*.*.*`) or manual trigger via **Workflow dispatch**.
+  - Executes tests, builds the distribution package, computes SHA256 checksums, and publishes an official GitHub Release with attached assets (`dist/picky-v*.zip`, `checksums.txt`, `manifest.json`).
+  - Supports automated deployment to the Chrome Web Store when API secrets (`CHROME_CLIENT_ID`, `CHROME_EXTENSION_ID`, etc.) are configured.
 
 ---
 
 ## Repository Structure
 
 ```text
+├── .github/                 # GitHub Actions CI/CD workflows
+│   └── workflows/
+│       ├── ci.yml           # Automated CI testing and artifact build
+│       └── release.yml      # Release packaging, checksums, and GitHub Release
 ├── extension/               # Chrome Extension runtime (Load unpacked here)
 │   ├── manifest.json        # Manifest V3 specification
 │   ├── background.js        # Background service worker & shortcut listener
