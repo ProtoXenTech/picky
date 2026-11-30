@@ -1,22 +1,52 @@
-<p align="center">
-  <img src="assets/banner.png" alt="Picky - Precision Color & Typography Inspector" width="100%">
-</p>
+<div align="center">
+
+# 🎨 Picky - Color & Typography Inspector
 
 <p align="center">
-  <a href="https://github.com/ProtoXenTech/picky/actions/workflows/ci.yml"><img src="https://github.com/ProtoXenTech/picky/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI Status"></a>
-  <a href="https://github.com/ProtoXenTech/picky/releases"><img src="https://img.shields.io/github/v/release/ProtoXenTech/picky?style=flat-square&color=6366f1" alt="Latest Release"></a>
-  <img src="https://img.shields.io/badge/manifest-v3-6366f1.svg?style=flat-square" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/dependencies-0-success.svg?style=flat-square" alt="0 Dependencies">
-  <img src="https://img.shields.io/badge/privacy-100%25%20local-ec4899.svg?style=flat-square" alt="100% Local">
+  <strong>Pixel-accurate color sampling, live typography inspection, and instant CSS extraction for Chromium browsers.</strong>
 </p>
+
+[![Latest Release](https://img.shields.io/github/v/release/ProtoXenTech/picky?style=flat-square&color=16a34a&label=Release)](https://github.com/ProtoXenTech/picky/releases/latest)
+[![CI Pipeline](https://img.shields.io/github/actions/workflow/status/ProtoXenTech/picky/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/ProtoXenTech/picky/actions)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-38bdf8?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-success?style=flat-square)](package.json)
+[![Chrome 95+](https://img.shields.io/badge/Chrome-95%2B-4ade80?style=flat-square&logo=googlechrome&logoColor=white)](https://google.com/chrome)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f43f5e?style=flat-square)](LICENSE)
+[![Zero Telemetry](https://img.shields.io/badge/Privacy-100%25%20Local-10b981?style=flat-square)](PRIVACY.md)
+
+<br />
+
+<a href="https://github.com/ProtoXenTech/picky/releases/latest/download/picky-v1.0.0.zip">
+  <img src="https://img.shields.io/badge/⚡_Download_Extension_ZIP-v1.0.0-16a34a?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download Release ZIP" height="36" />
+</a>
+
+<br /><br />
+
+<img src="assets/banner.png" alt="Picky Hero Banner" width="100%" />
+
+</div>
 
 ---
 
-**Picky** is a lightweight, privacy-focused Chrome extension (Manifest V3) for developers, designers, and creators to sample colors and inspect typography styles on any web page with instant one-click copying and local palette history.
+## 📥 Quick Download & Installation (No Build Required)
+
+For end users who want to install the extension directly in Google Chrome, Brave, Edge, Arc, or any Chromium browser without compiling from source:
+
+1. **Download the ZIP Package**:
+   - Download the latest **[`picky-v1.0.0.zip`](https://github.com/ProtoXenTech/picky/releases/latest/download/picky-v1.0.0.zip)** directly (or visit our [Releases Page](https://github.com/ProtoXenTech/picky/releases/latest)).
+2. **Extract the ZIP Archive**:
+   - Unzip the downloaded archive to a permanent folder on your computer (e.g. `Downloads/picky-v1.0.0`).
+3. **Load in Chrome**:
+   - Open Chrome and navigate to `chrome://extensions/` in the address bar.
+   - Toggle on **Developer mode** in the top-right corner.
+   - Click **Load unpacked** in the top-left toolbar.
+   - Select the unzipped folder (containing `manifest.json`).
+4. **Pin to Toolbar**:
+   - Click the extension puzzle icon in Chrome's top bar and pin **Picky** for instant 1-click access!
 
 ---
 
-## Key Features
+## ✨ Key Features
 
 - **Precision Color Loupe:** Interactive 48px magnifying reticle following your cursor with live HEX readout, center target point, and 1px hairlines.
 - **Typography & Font Inspector:** Hover text boundary highlight, floating font info tooltip, and comprehensive typography analysis (font family, size, weight, line-height, letter-spacing, color).
@@ -32,7 +62,7 @@
 
 ---
 
-## Tech Stack
+## 🛠 Tech Stack
 
 | Category | Technology |
 | :--- | :--- |
@@ -45,35 +75,32 @@
 
 ---
 
-## Local Installation & Development
+## 💻 Developer Setup & Source Build
 
 1. Clone this repository:
    ```bash
    git clone https://github.com/ProtoXenTech/picky.git
    cd picky
    ```
-2. Open Google Chrome and navigate to `chrome://extensions`.
-3. Toggle on **Developer mode** in the top right corner.
-4. Click **Load unpacked** and select the `extension/` directory.
-5. Click the Picky icon in your browser toolbar or press `Alt+Shift+C` to start inspecting!
+2. Install dependencies:
+   ```bash
+   pnpm install
+   ```
+3. Run automated validation tests:
+   ```bash
+   pnpm test
+   ```
+4. Build and package extension ZIP:
+   ```bash
+   pnpm run build
+   ```
+5. In Chrome (`chrome://extensions/`), load unpacked pointing to the `extension/` directory.
 
 ---
 
-## Commands & Scripts
+## 🚀 Automated CI/CD & Releases
 
-```bash
-# Run automated validation test suite
-pnpm test
-
-# Build and package Chrome Web Store zip distribution
-pnpm run build
-```
-
----
-
-## Automated CI/CD & Releases
-
-This project utilizes GitHub Actions for automated continuous integration and release delivery:
+This project utilizes GitHub Actions for continuous integration and automated release packaging:
 
 - **CI Workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)):**
   - Triggers on every push and pull request to `dev` and `main`.
@@ -81,11 +108,10 @@ This project utilizes GitHub Actions for automated continuous integration and re
 - **Release Workflow ([.github/workflows/release.yml](.github/workflows/release.yml)):**
   - Triggers on version tags (`v*.*.*`) or manual trigger via **Workflow dispatch**.
   - Executes tests, builds the distribution package, computes SHA256 checksums, and publishes an official GitHub Release with attached assets (`dist/picky-v*.zip`, `checksums.txt`, `manifest.json`).
-  - Supports automated deployment to the Chrome Web Store when API secrets (`CHROME_CLIENT_ID`, `CHROME_EXTENSION_ID`, etc.) are configured.
 
 ---
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 ├── .github/                 # GitHub Actions CI/CD workflows
@@ -119,13 +145,13 @@ This project utilizes GitHub Actions for automated continuous integration and re
 
 ---
 
-## Branching Strategy
+## 🌿 Branching Strategy
 
 - **`main`**: Production-ready, stable releases.
 - **`dev`**: Active development and staging branch.
 
 ---
 
-## License
+## 📄 License
 
 [MIT License](LICENSE) © 2026 ProtoXen
