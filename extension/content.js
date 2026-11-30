@@ -1,6 +1,6 @@
 /**
  * Picky - Content Script
- * Handles on-page color picking loupe, typography inspector, and HUD feedback.
+ * Transparent circle target, live color preview, typography inspector, and HUD feedback.
  */
 
 (() => {
@@ -13,14 +13,15 @@
             this.colorPickerActive = false;
             this.typographyPickerActive = false;
             this.cursorCircle = null;
-            this.liveBadge = null;
-            this.centerDot = null;
+            this.previewSwatch = null;
+            this.previewHex = null;
+            this.previewRgb = null;
             this.typoTooltip = null;
             this.hudToast = null;
             this.hudTimer = null;
             this.hoveredElement = null;
             this.lastMoveTime = 0;
-            this.THROTTLE_MS = 25;
+            this.THROTTLE_MS = 20;
 
             this.init();
         }
@@ -62,7 +63,7 @@
         }
 
         /* -------------------------------------------------------------------------- */
-        /* Color Picker                                                              */
+        /* Color Picker: Transparent Target + Live Preview + Click to Copy            */
         /* -------------------------------------------------------------------------- */
 
         toggleColorPicker(active) {
@@ -83,16 +84,25 @@
             this.cursorCircle = document.createElement('div');
             this.cursorCircle.id = 'picky-color-circle';
             this.cursorCircle.innerHTML = `
-                <div class="picky-circle-inner">
-                    <div class="picky-center-dot" id="picky-center-dot"></div>
-                    <div class="picky-plus-h"></div>
-                    <div class="picky-plus-v"></div>
+                <div class="picky-reticle-ring">
+                    <div class="picky-crosshair-t"></div>
+                    <div class="picky-crosshair-b"></div>
+                    <div class="picky-crosshair-l"></div>
+                    <div class="picky-crosshair-r"></div>
+                    <div class="picky-target-center"></div>
                 </div>
-                <div id="picky-live-badge">#------</div>
+                <div id="picky-preview-badge">
+                    <div class="picky-preview-swatch" id="picky-preview-swatch"></div>
+                    <div class="picky-preview-info">
+                        <span class="picky-preview-hex" id="picky-preview-hex">#------</span>
+                        <span class="picky-preview-rgb" id="picky-preview-rgb">rgb(---, ---, ---)</span>
+                    </div>
+                </div>
             `;
             document.documentElement.appendChild(this.cursorCircle);
-            this.liveBadge = this.cursorCircle.querySelector('#picky-live-badge');
-            this.centerDot = this.cursorCircle.querySelector('#picky-center-dot');
+            this.previewSwatch = this.cursorCircle.querySelector('#picky-preview-swatch');
+            this.previewHex = this.cursorCircle.querySelector('#picky-preview-hex');
+            this.previewRgb = this.cursorCircle.querySelector('#picky-preview-rgb');
         }
 
         showCursorCircle() {
@@ -129,9 +139,9 @@
         handleColorMouseMove(e) {
             if (!this.colorPickerActive || !this.cursorCircle) return;
 
-            // Follow cursor (68px circle, center offset -34px)
-            this.cursorCircle.style.left = `${e.clientX - 34}px`;
-            this.cursorCircle.style.top = `${e.clientY - 34}px`;
+            // Align 56px circle center exactly at cursor position (offset -28px)
+            this.cursorCircle.style.left = `${e.clientX - 28}px`;
+            this.cursorCircle.style.top = `${e.clientY - 28}px`;
 
             const now = performance.now();
             if (now - this.lastMoveTime < this.THROTTLE_MS) return;
@@ -139,8 +149,9 @@
 
             const color = this.getColorAtPosition(e.clientX, e.clientY);
             if (color && color.hex) {
-                if (this.liveBadge) this.liveBadge.textContent = color.hex.toUpperCase();
-                if (this.centerDot) this.centerDot.style.backgroundColor = color.hex;
+                if (this.previewSwatch) this.previewSwatch.style.backgroundColor = color.hex;
+                if (this.previewHex) this.previewHex.textContent = color.hex.toUpperCase();
+                if (this.previewRgb) this.previewRgb.textContent = color.rgb;
             }
         }
 
@@ -152,21 +163,21 @@
 
             const color = this.getColorAtPosition(e.clientX, e.clientY);
 
-            // Tactile flash animation
+            // Flash visual feedback
             this.cursorCircle.classList.remove('flash');
             void this.cursorCircle.offsetWidth;
             this.cursorCircle.classList.add('flash');
 
-            // Copy to clipboard
+            // Copy color code to clipboard
             await this.copyText(color.hex);
 
-            // Save to storage
+            // Persist to local storage history
             await this.saveColor(color);
 
-            // Show HUD feedback
+            // Display on-screen HUD toast feedback
             this.showHudToast(`Copied ${color.hex.toUpperCase()} to clipboard`, `${color.rgb} • ${color.hsl}`, color.hex);
 
-            // Deactivate
+            // Deactivate picker
             this.toggleColorPicker(false);
         }
 
@@ -231,7 +242,6 @@
                 target.classList.add('picky-typo-highlight');
             }
 
-            // Update floating tooltip
             if (this.typoTooltip) {
                 const styles = window.getComputedStyle(target);
                 const primaryFont = styles.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
@@ -259,16 +269,11 @@
             const primaryFont = typography.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
             const cssSnippet = `font-family: ${typography.fontFamily};\nfont-size: ${typography.fontSize};\nfont-weight: ${typography.fontWeight};\nline-height: ${typography.lineHeight};\ncolor: ${typography.color};`;
 
-            // Copy CSS declaration to clipboard
             await this.copyText(cssSnippet);
-
-            // Save to storage
             await this.saveTypography(typography);
 
-            // Show HUD feedback
             this.showHudToast(`Copied ${primaryFont} typography CSS`, `${typography.fontSize} • Weight ${typography.fontWeight} • Line ${typography.lineHeight}`, typography.color);
 
-            // Deactivate
             this.toggleTypographyPicker(false);
         }
 
@@ -283,10 +288,8 @@
             if (!element || element === document.body || element === document.documentElement) return null;
             if (element.id && element.id.startsWith('picky-')) return null;
 
-            // Direct text check
             if (this.hasDirectText(element)) return element;
 
-            // Walk upwards
             let parent = element.parentElement;
             while (parent && parent !== document.body) {
                 if (this.hasDirectText(parent)) return parent;
@@ -355,36 +358,62 @@
         }
 
         /* -------------------------------------------------------------------------- */
-        /* Helpers & Storage                                                          */
+        /* Color Sampling Engine                                                      */
         /* -------------------------------------------------------------------------- */
 
         getColorAtPosition(x, y) {
             try {
-                // Temporarily hide circle so elementFromPoint sees real element
+                // Temporarily hide circle so elementFromPoint identifies underlying element
                 if (this.cursorCircle) this.cursorCircle.style.display = 'none';
                 const element = document.elementFromPoint(x, y);
                 if (this.cursorCircle && this.colorPickerActive) this.cursorCircle.style.display = 'block';
 
                 if (element) {
+                    // 1. Direct pixel sampling on Canvas
+                    if (element instanceof HTMLCanvasElement) {
+                        try {
+                            const rect = element.getBoundingClientRect();
+                            const scaleX = element.width / rect.width;
+                            const scaleY = element.height / rect.height;
+                            const ctx = element.getContext('2d');
+                            if (ctx) {
+                                const px = ctx.getImageData((x - rect.left) * scaleX, (y - rect.top) * scaleY, 1, 1).data;
+                                if (px[3] > 0) {
+                                    return this.rgbaToColor(px[0], px[1], px[2], px[3] / 255);
+                                }
+                            }
+                        } catch (e) {}
+                    }
+
                     const styles = window.getComputedStyle(element);
 
-                    // Check background color
+                    // 2. SVG fill & stroke
+                    if (element instanceof SVGElement || element.closest('svg')) {
+                        if (styles.fill && styles.fill !== 'none' && styles.fill !== 'transparent') {
+                            return this.convertColor(styles.fill);
+                        }
+                        if (styles.stroke && styles.stroke !== 'none' && styles.stroke !== 'transparent') {
+                            return this.convertColor(styles.stroke);
+                        }
+                    }
+
+                    // 3. Element Background Color
                     if (styles.backgroundColor && styles.backgroundColor !== 'rgba(0, 0, 0, 0)' && styles.backgroundColor !== 'transparent') {
                         return this.convertColor(styles.backgroundColor);
                     }
 
-                    // Check gradient
+                    // 4. CSS Gradient
                     if (styles.backgroundImage && styles.backgroundImage.includes('gradient')) {
                         const match = styles.backgroundImage.match(/(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|hsl[a]?\([^)]+\))/);
                         if (match) return this.convertColor(match[1]);
                     }
 
-                    // Check text color if element has text
+                    // 5. Text Color if element has text
                     if (element.textContent && element.textContent.trim()) {
                         return this.convertColor(styles.color);
                     }
 
-                    // Traverse parents for background
+                    // 6. Traverse ancestors for background
                     let parent = element.parentElement;
                     while (parent && parent !== document.documentElement) {
                         const pStyles = window.getComputedStyle(parent);
@@ -401,6 +430,16 @@
             return { hex: '#000000', rgb: 'rgb(0, 0, 0)', hsl: 'hsl(0, 0%, 0%)' };
         }
 
+        rgbaToColor(r, g, b, a = 1) {
+            r = Math.min(255, Math.max(0, Math.round(r)));
+            g = Math.min(255, Math.max(0, Math.round(g)));
+            b = Math.min(255, Math.max(0, Math.round(b)));
+            const hex = '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+            const rgb = `rgb(${r}, ${g}, ${b})`;
+            const hsl = this.rgbToHsl(r, g, b);
+            return { hex, rgb, hsl };
+        }
+
         convertColor(colorStr) {
             const dummy = document.createElement('div');
             dummy.style.color = colorStr;
@@ -413,15 +452,12 @@
                 return { hex: '#000000', rgb: 'rgb(0, 0, 0)', hsl: 'hsl(0, 0%, 0%)' };
             }
 
-            const r = Math.min(255, Math.max(0, parseInt(match[1], 10)));
-            const g = Math.min(255, Math.max(0, parseInt(match[2], 10)));
-            const b = Math.min(255, Math.max(0, parseInt(match[3], 10)));
+            const r = parseInt(match[1], 10);
+            const g = parseInt(match[2], 10);
+            const b = parseInt(match[3], 10);
+            const a = match[4] ? parseFloat(match[4]) : 1;
 
-            const hex = '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-            const rgb = `rgb(${r}, ${g}, ${b})`;
-            const hsl = this.rgbToHsl(r, g, b);
-
-            return { hex, rgb, hsl };
+            return this.rgbaToColor(r, g, b, a);
         }
 
         rgbToHsl(r, g, b) {
