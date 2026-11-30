@@ -1,443 +1,518 @@
-// Content Script - Handles interaction with webpage
-class PickyContentScript {
-    constructor() {
-        this.colorPickerActive = false;
-        this.typographyPickerActive = false;
-        this.cursorCircle = null;
-        this.lastColorUpdate = 0;
-        this.COLOR_THROTTLE_MS = 50;
-        this.init();
-    }
+/**
+ * Picky - Content Script
+ * Handles on-page color picking loupe, typography inspector, and HUD feedback.
+ */
 
-    init() {
-        // Listen for messages from popup
-        chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-            this.handleMessage(message);
-            sendResponse({ received: true });
-        });
+(() => {
+    // Prevent double injection
+    if (window.__pickyInjected) return;
+    window.__pickyInjected = true;
 
-        // Add escape key listener
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                this.deactivateAll();
-            }
-        });
+    class PickyContentScript {
+        constructor() {
+            this.colorPickerActive = false;
+            this.typographyPickerActive = false;
+            this.cursorCircle = null;
+            this.liveBadge = null;
+            this.centerDot = null;
+            this.typoTooltip = null;
+            this.hudToast = null;
+            this.hudTimer = null;
+            this.hoveredElement = null;
+            this.lastMoveTime = 0;
+            this.THROTTLE_MS = 25;
 
-        // Create cursor circle for color picker
-        this.createCursorCircle();
-    }
-
-    handleMessage(message) {
-        switch (message.action) {
-            case 'setMode':
-                this.setMode(message.mode);
-                break;
-            case 'toggleColorPicker':
-                this.toggleColorPicker(message.active);
-                break;
-            case 'toggleTypographyPicker':
-                this.toggleTypographyPicker(message.active);
-                break;
-            case 'deactivateAll':
-                this.deactivateAll();
-                break;
-            case 'getCurrentState':
-                this.reportCurrentState();
-                break;
-        }
-    }
-
-    setMode(mode) {
-        this.mode = mode;
-        
-        // Reset pickers
-        this.colorPickerActive = false;
-        this.typographyPickerActive = false;
-        this.hideCursorCircle();
-        
-        // Remove existing event listeners
-        this.removeEventListeners();
-    }
-
-    toggleColorPicker(active) {
-        this.colorPickerActive = active;
-        this.typographyPickerActive = false; // Disable typography when color is active
-
-        if (active) {
-            this.showCursorCircle();
-            this.addColorPickerListeners();
-            this.sendMessage({ action: 'colorPickerActivated' });
-        } else {
-            this.hideCursorCircle();
-            this.removeColorPickerListeners();
-            this.sendMessage({ action: 'colorPickerDeactivated' });
-        }
-    }
-
-    toggleTypographyPicker(active) {
-        this.typographyPickerActive = active;
-        this.colorPickerActive = false; // Disable color when typography is active
-
-        if (active) {
-            this.hideCursorCircle();
-            this.addTypographyPickerListeners();
-            this.sendMessage({ action: 'typographyPickerActivated' });
-        } else {
-            this.removeTypographyPickerListeners();
-            this.sendMessage({ action: 'typographyPickerDeactivated' });
-        }
-    }
-
-    createCursorCircle() {
-        this.cursorCircle = document.createElement('div');
-        this.cursorCircle.id = 'picky-color-circle';
-        this.cursorCircle.innerHTML = `
-            <div class="picky-circle-inner">
-                <div class="picky-plus-horizontal"></div>
-                <div class="picky-plus-vertical"></div>
-            </div>
-        `;
-        document.body.appendChild(this.cursorCircle);
-    }
-
-    showCursorCircle() {
-        if (this.cursorCircle) {
-            this.cursorCircle.style.display = 'block';
-        }
-    }
-
-    hideCursorCircle() {
-        if (this.cursorCircle) {
-            this.cursorCircle.style.display = 'none';
-        }
-    }
-
-    // Color Picker Methods
-    addColorPickerListeners() {
-        this.mouseMoveHandler = (e) => this.handleMouseMove(e);
-        this.clickHandler = (e) => this.handleColorClick(e);
-        
-        document.addEventListener('mousemove', this.mouseMoveHandler);
-        document.addEventListener('click', this.clickHandler);
-        
-        // Change cursor style
-        document.body.style.cursor = 'crosshair';
-    }
-
-    removeColorPickerListeners() {
-        if (this.mouseMoveHandler) {
-            document.removeEventListener('mousemove', this.mouseMoveHandler);
-        }
-        if (this.clickHandler) {
-            document.removeEventListener('click', this.clickHandler);
-        }
-        document.body.style.cursor = '';
-    }
-
-    handleMouseMove(e) {
-        if (!this.colorPickerActive) return;
-
-        // Update cursor circle position (80px circle, so -40px offset)
-        this.cursorCircle.style.left = (e.clientX - 40) + 'px';
-        this.cursorCircle.style.top = (e.clientY - 40) + 'px';
-
-        // Throttle color updates
-        const now = performance.now();
-        if (now - this.lastColorUpdate < this.COLOR_THROTTLE_MS) return;
-        this.lastColorUpdate = now;
-
-        // Get color at cursor position
-        const color = this.getColorAtPosition(e.clientX, e.clientY);
-        
-        // Send real-time color update to popup
-        this.sendMessage({
-            action: 'colorUpdate',
-            color: color
-        });
-    }
-
-    handleColorClick(e) {
-        if (!this.colorPickerActive) return;
-        
-        e.preventDefault();
-        e.stopPropagation();
-
-        const color = this.getColorAtPosition(e.clientX, e.clientY);
-        
-        // Visual feedback - flash the cursor circle
-        this.cursorCircle.classList.remove('flash');
-        void this.cursorCircle.offsetWidth; // trigger reflow
-        this.cursorCircle.classList.add('flash');
-        
-        // Send selected color to popup
-        this.sendMessage({
-            action: 'colorSelected',
-            color: color
-        });
-
-        // Deactivate color picker after selection
-        this.toggleColorPicker(false);
-    }
-
-    // Typography Picker Methods
-    addTypographyPickerListeners() {
-        this.typographyClickHandler = (e) => this.handleTypographyClick(e);
-        
-        document.addEventListener('click', this.typographyClickHandler);
-        
-        // Change cursor style
-        document.body.style.cursor = 'text';
-    }
-
-    removeTypographyPickerListeners() {
-        if (this.typographyClickHandler) {
-            document.removeEventListener('click', this.typographyClickHandler);
-        }
-        document.body.style.cursor = '';
-    }
-
-    handleTypographyClick(e) {
-        if (!this.typographyPickerActive) return;
-        
-        e.preventDefault();
-        e.stopPropagation();
-
-        // Find the text element or closest parent with text
-        const element = this.findTextElement(e.target);
-        
-        if (element) {
-            // Visual feedback - flash the element
-            element.classList.add('picky-typo-flash');
-            setTimeout(() => element.classList.remove('picky-typo-flash'), 400);
-            
-            const typography = this.extractTypography(element);
-            
-            // Send typography data to popup
-            this.sendMessage({
-                action: 'typographySelected',
-                typography: typography
-            });
-        } else {
-            // No typography found
-            this.sendMessage({
-                action: 'noTypography'
-            });
+            this.init();
         }
 
-        // Deactivate typography picker after selection
-        this.toggleTypographyPicker(false);
-    }
-
-    findTextElement(element) {
-        // Check if element itself has direct text content (not just descendants)
-        if (element && this.hasDirectText(element)) {
-            return element;
-        }
-        
-        // Walk up to find nearest block-level ancestor with direct text
-        let parent = element.parentElement;
-        while (parent && parent !== document.body) {
-            if (this.hasDirectText(parent)) {
-                return parent;
-            }
-            // Stop at block-level elements to avoid returning overly broad containers
-            const display = window.getComputedStyle(parent).display;
-            if (display === 'block' || display === 'flex' || display === 'grid') {
-                break;
-            }
-            parent = parent.parentElement;
-        }
-        
-        // Fallback: return original element if it has any text descendants
-        if (element && element.textContent && element.textContent.trim()) {
-            return element;
-        }
-        
-        return null;
-    }
-
-    hasDirectText(element) {
-        // Check for direct text nodes (not just descendant text)
-        for (const node of element.childNodes) {
-            if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+        init() {
+            // Listen for messages from popup or background
+            chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+                this.handleMessage(message);
+                sendResponse({ received: true });
                 return true;
+            });
+
+            // Escape key cancels all pickers
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && (this.colorPickerActive || this.typographyPickerActive)) {
+                    this.deactivateAll();
+                    this.showHudToast('Picky', 'Inspector cancelled', null);
+                }
+            });
+
+            // Pre-create UI elements
+            this.createCursorCircle();
+            this.createTypoTooltip();
+            this.createHudToast();
+        }
+
+        handleMessage(message) {
+            switch (message.action) {
+                case 'toggleColorPicker':
+                    this.toggleColorPicker(message.active);
+                    break;
+                case 'toggleTypographyPicker':
+                    this.toggleTypographyPicker(message.active);
+                    break;
+                case 'deactivateAll':
+                    this.deactivateAll();
+                    break;
             }
         }
-        return false;
-    }
 
-    // Utility Methods
-    getColorAtPosition(x, y) {
-        try {
-            const element = document.elementFromPoint(x, y);
-            
-            if (element) {
-                const styles = window.getComputedStyle(element);
-                const bgColor = styles.backgroundColor;
-                const bgImage = styles.backgroundImage;
-                
-                // If element has a gradient background, try to parse the first color
-                if (bgImage && bgImage !== 'none' && bgImage.includes('gradient')) {
-                    const gradientColor = this.extractGradientColor(bgImage);
-                    if (gradientColor) {
-                        return this.convertColorFormats(gradientColor);
-                    }
-                }
-                
-                // Use background color if it's not transparent
-                if (bgColor && bgColor !== 'rgba(0, 0, 0, 0)' && bgColor !== 'transparent') {
-                    return this.convertColorFormats(bgColor);
-                }
-                
-                // Fall back to text color
-                const color = styles.color;
-                if (color) {
-                    return this.convertColorFormats(color);
-                }
-                
-                // Walk up to find a visible background
-                let parent = element.parentElement;
-                while (parent && parent !== document.body) {
-                    const parentStyles = window.getComputedStyle(parent);
-                    const parentBg = parentStyles.backgroundColor;
-                    if (parentBg && parentBg !== 'rgba(0, 0, 0, 0)' && parentBg !== 'transparent') {
-                        return this.convertColorFormats(parentBg);
-                    }
-                    parent = parent.parentElement;
-                }
-            }
-        } catch (error) {
-            console.error('Error getting color at position:', error);
-        }
-        
-        return {
-            hex: '#000000',
-            rgb: 'rgb(0, 0, 0)',
-            rgba: 'rgba(0, 0, 0, 1)',
-            hsl: 'hsl(0, 0%, 0%)'
-        };
-    }
+        /* -------------------------------------------------------------------------- */
+        /* Color Picker                                                              */
+        /* -------------------------------------------------------------------------- */
 
-    extractGradientColor(gradientStr) {
-        // Extract first color from linear/radial gradient
-        const colorMatch = gradientStr.match(/(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|hsl[a]?\([^)]+\))/);
-        return colorMatch ? colorMatch[1] : null;
-    }
-
-    convertColorFormats(colorString) {
-        // Create temporary element to get computed color
-        const temp = document.createElement('div');
-        temp.style.color = colorString;
-        document.body.appendChild(temp);
-        
-        const computedColor = window.getComputedStyle(temp).color;
-        document.body.removeChild(temp);
-        
-        // Parse RGB values
-        const rgbMatch = computedColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-        
-        if (!rgbMatch) {
-            return {
-                hex: '#000000',
-                rgb: 'rgb(0, 0, 0)',
-                rgba: 'rgba(0, 0, 0, 1)',
-                hsl: 'hsl(0, 0%, 0%)'
-            };
-        }
-        
-        const r = parseInt(rgbMatch[1]);
-        const g = parseInt(rgbMatch[2]);
-        const b = parseInt(rgbMatch[3]);
-        const a = rgbMatch[4] ? parseFloat(rgbMatch[4]) : 1;
-        
-        return {
-            hex: this.rgbToHex(r, g, b),
-            rgb: `rgb(${r}, ${g}, ${b})`,
-            rgba: `rgba(${r}, ${g}, ${b}, ${a})`,
-            hsl: this.rgbToHsl(r, g, b)
-        };
-    }
-
-    rgbToHex(r, g, b) {
-        return '#' + [r, g, b].map(x => {
-            const hex = x.toString(16);
-            return hex.length === 1 ? '0' + hex : hex;
-        }).join('');
-    }
-
-    rgbToHsl(r, g, b) {
-        r /= 255;
-        g /= 255;
-        b /= 255;
-        
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        let h, s, l = (max + min) / 2;
-        
-        if (max === min) {
-            h = s = 0;
-        } else {
-            const d = max - min;
-            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-            
-            switch (max) {
-                case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-                case g: h = ((b - r) / d + 2) / 6; break;
-                case b: h = ((r - g) / d + 4) / 6; break;
+        toggleColorPicker(active) {
+            this.colorPickerActive = active;
+            if (active) {
+                if (this.typographyPickerActive) this.toggleTypographyPicker(false);
+                this.showCursorCircle();
+                this.bindColorListeners();
+            } else {
+                this.hideCursorCircle();
+                this.unbindColorListeners();
             }
         }
-        
-        return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
-    }
 
-    extractTypography(element) {
-        const styles = window.getComputedStyle(element);
-        
-        return {
-            fontFamily: styles.fontFamily,
-            fontSize: styles.fontSize,
-            fontWeight: styles.fontWeight,
-            lineHeight: styles.lineHeight,
-            letterSpacing: styles.letterSpacing || 'normal',
-            textTransform: styles.textTransform || 'none',
-            color: this.convertColorFormats(styles.color).hex
-        };
-    }
+        createCursorCircle() {
+            if (document.getElementById('picky-color-circle')) return;
 
-    removeEventListeners() {
-        this.removeColorPickerListeners();
-        this.removeTypographyPickerListeners();
-    }
+            this.cursorCircle = document.createElement('div');
+            this.cursorCircle.id = 'picky-color-circle';
+            this.cursorCircle.innerHTML = `
+                <div class="picky-circle-inner">
+                    <div class="picky-center-dot" id="picky-center-dot"></div>
+                    <div class="picky-plus-h"></div>
+                    <div class="picky-plus-v"></div>
+                </div>
+                <div id="picky-live-badge">#------</div>
+            `;
+            document.documentElement.appendChild(this.cursorCircle);
+            this.liveBadge = this.cursorCircle.querySelector('#picky-live-badge');
+            this.centerDot = this.cursorCircle.querySelector('#picky-center-dot');
+        }
 
-    deactivateAll() {
-        if (this.colorPickerActive) {
+        showCursorCircle() {
+            if (this.cursorCircle) {
+                this.cursorCircle.style.display = 'block';
+            }
+            document.body.style.cursor = 'crosshair';
+        }
+
+        hideCursorCircle() {
+            if (this.cursorCircle) {
+                this.cursorCircle.style.display = 'none';
+            }
+            document.body.style.cursor = '';
+        }
+
+        bindColorListeners() {
+            this.colorMoveHandler = (e) => this.handleColorMouseMove(e);
+            this.colorClickHandler = (e) => this.handleColorClick(e);
+
+            window.addEventListener('mousemove', this.colorMoveHandler, { passive: true, capture: true });
+            window.addEventListener('click', this.colorClickHandler, { capture: true });
+        }
+
+        unbindColorListeners() {
+            if (this.colorMoveHandler) {
+                window.removeEventListener('mousemove', this.colorMoveHandler, { passive: true, capture: true });
+            }
+            if (this.colorClickHandler) {
+                window.removeEventListener('click', this.colorClickHandler, { capture: true });
+            }
+        }
+
+        handleColorMouseMove(e) {
+            if (!this.colorPickerActive || !this.cursorCircle) return;
+
+            // Follow cursor (68px circle, center offset -34px)
+            this.cursorCircle.style.left = `${e.clientX - 34}px`;
+            this.cursorCircle.style.top = `${e.clientY - 34}px`;
+
+            const now = performance.now();
+            if (now - this.lastMoveTime < this.THROTTLE_MS) return;
+            this.lastMoveTime = now;
+
+            const color = this.getColorAtPosition(e.clientX, e.clientY);
+            if (color && color.hex) {
+                if (this.liveBadge) this.liveBadge.textContent = color.hex.toUpperCase();
+                if (this.centerDot) this.centerDot.style.backgroundColor = color.hex;
+            }
+        }
+
+        async handleColorClick(e) {
+            if (!this.colorPickerActive) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const color = this.getColorAtPosition(e.clientX, e.clientY);
+
+            // Tactile flash animation
+            this.cursorCircle.classList.remove('flash');
+            void this.cursorCircle.offsetWidth;
+            this.cursorCircle.classList.add('flash');
+
+            // Copy to clipboard
+            await this.copyText(color.hex);
+
+            // Save to storage
+            await this.saveColor(color);
+
+            // Show HUD feedback
+            this.showHudToast(`Copied ${color.hex.toUpperCase()} to clipboard`, `${color.rgb} • ${color.hsl}`, color.hex);
+
+            // Deactivate
             this.toggleColorPicker(false);
         }
-        if (this.typographyPickerActive) {
+
+        /* -------------------------------------------------------------------------- */
+        /* Typography Inspector                                                       */
+        /* -------------------------------------------------------------------------- */
+
+        toggleTypographyPicker(active) {
+            this.typographyPickerActive = active;
+            if (active) {
+                if (this.colorPickerActive) this.toggleColorPicker(false);
+                this.bindTypoListeners();
+            } else {
+                this.clearTypoHover();
+                this.unbindTypoListeners();
+                if (this.typoTooltip) this.typoTooltip.style.display = 'none';
+            }
+        }
+
+        createTypoTooltip() {
+            if (document.getElementById('picky-typo-tooltip')) return;
+
+            this.typoTooltip = document.createElement('div');
+            this.typoTooltip.id = 'picky-typo-tooltip';
+            this.typoTooltip.innerHTML = `
+                <div class="picky-tooltip-title" id="picky-tooltip-title">Font</div>
+                <div class="picky-tooltip-meta" id="picky-tooltip-meta">Specs</div>
+            `;
+            document.documentElement.appendChild(this.typoTooltip);
+        }
+
+        bindTypoListeners() {
+            this.typoMoveHandler = (e) => this.handleTypoMouseMove(e);
+            this.typoClickHandler = (e) => this.handleTypoClick(e);
+
+            window.addEventListener('mousemove', this.typoMoveHandler, { passive: true, capture: true });
+            window.addEventListener('click', this.typoClickHandler, { capture: true });
+        }
+
+        unbindTypoListeners() {
+            if (this.typoMoveHandler) {
+                window.removeEventListener('mousemove', this.typoMoveHandler, { passive: true, capture: true });
+            }
+            if (this.typoClickHandler) {
+                window.removeEventListener('click', this.typoClickHandler, { capture: true });
+            }
+        }
+
+        handleTypoMouseMove(e) {
+            if (!this.typographyPickerActive) return;
+
+            const target = this.findTextElement(e.target);
+            if (!target) {
+                this.clearTypoHover();
+                if (this.typoTooltip) this.typoTooltip.style.display = 'none';
+                return;
+            }
+
+            if (this.hoveredElement !== target) {
+                this.clearTypoHover();
+                this.hoveredElement = target;
+                target.classList.add('picky-typo-highlight');
+            }
+
+            // Update floating tooltip
+            if (this.typoTooltip) {
+                const styles = window.getComputedStyle(target);
+                const primaryFont = styles.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+                const titleEl = this.typoTooltip.querySelector('#picky-tooltip-title');
+                const metaEl = this.typoTooltip.querySelector('#picky-tooltip-meta');
+
+                titleEl.textContent = primaryFont;
+                metaEl.textContent = `${styles.fontSize} • ${styles.fontWeight} • Line ${styles.lineHeight}`;
+
+                this.typoTooltip.style.display = 'block';
+                this.typoTooltip.style.left = `${Math.min(window.innerWidth - 290, e.clientX + 16)}px`;
+                this.typoTooltip.style.top = `${Math.max(10, e.clientY - 48)}px`;
+            }
+        }
+
+        async handleTypoClick(e) {
+            if (!this.typographyPickerActive) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const target = this.findTextElement(e.target) || e.target;
+            const typography = this.extractTypography(target);
+
+            const primaryFont = typography.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+            const cssSnippet = `font-family: ${typography.fontFamily};\nfont-size: ${typography.fontSize};\nfont-weight: ${typography.fontWeight};\nline-height: ${typography.lineHeight};\ncolor: ${typography.color};`;
+
+            // Copy CSS declaration to clipboard
+            await this.copyText(cssSnippet);
+
+            // Save to storage
+            await this.saveTypography(typography);
+
+            // Show HUD feedback
+            this.showHudToast(`Copied ${primaryFont} typography CSS`, `${typography.fontSize} • Weight ${typography.fontWeight} • Line ${typography.lineHeight}`, typography.color);
+
+            // Deactivate
             this.toggleTypographyPicker(false);
         }
-        this.sendMessage({ action: 'allPickersDeactivated' });
-    }
-    
-    reportCurrentState() {
-        let state = null;
-        if (this.colorPickerActive) {
-            state = 'color';
-        } else if (this.typographyPickerActive) {
-            state = 'typography';
+
+        clearTypoHover() {
+            if (this.hoveredElement) {
+                this.hoveredElement.classList.remove('picky-typo-highlight');
+                this.hoveredElement = null;
+            }
         }
-        
-        if (state) {
-            this.sendMessage({ action: `${state}PickerActivated` });
-        } else {
-            this.sendMessage({ action: 'allPickersDeactivated' });
+
+        findTextElement(element) {
+            if (!element || element === document.body || element === document.documentElement) return null;
+            if (element.id && element.id.startsWith('picky-')) return null;
+
+            // Direct text check
+            if (this.hasDirectText(element)) return element;
+
+            // Walk upwards
+            let parent = element.parentElement;
+            while (parent && parent !== document.body) {
+                if (this.hasDirectText(parent)) return parent;
+                parent = parent.parentElement;
+            }
+
+            return element.textContent && element.textContent.trim() ? element : null;
+        }
+
+        hasDirectText(element) {
+            for (const node of element.childNodes) {
+                if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /* -------------------------------------------------------------------------- */
+        /* HUD Toast UI                                                               */
+        /* -------------------------------------------------------------------------- */
+
+        createHudToast() {
+            if (document.getElementById('picky-hud-toast')) return;
+
+            this.hudToast = document.createElement('div');
+            this.hudToast.id = 'picky-hud-toast';
+            this.hudToast.innerHTML = `
+                <div class="picky-hud-swatch" id="picky-hud-swatch" style="display: none;"></div>
+                <div class="picky-hud-body">
+                    <div class="picky-hud-title" id="picky-hud-title">Notification</div>
+                    <div class="picky-hud-desc" id="picky-hud-desc"></div>
+                </div>
+                <button type="button" class="picky-hud-close" id="picky-hud-close" aria-label="Close">✕</button>
+            `;
+            document.documentElement.appendChild(this.hudToast);
+
+            this.hudToast.querySelector('#picky-hud-close').addEventListener('click', () => {
+                this.hudToast.classList.remove('show');
+            });
+        }
+
+        showHudToast(title, desc, colorHex) {
+            if (!this.hudToast) return;
+
+            const titleEl = this.hudToast.querySelector('#picky-hud-title');
+            const descEl = this.hudToast.querySelector('#picky-hud-desc');
+            const swatchEl = this.hudToast.querySelector('#picky-hud-swatch');
+
+            titleEl.textContent = title;
+            descEl.textContent = desc || '';
+
+            if (colorHex) {
+                swatchEl.style.display = 'block';
+                swatchEl.style.backgroundColor = colorHex;
+            } else {
+                swatchEl.style.display = 'none';
+            }
+
+            this.hudToast.classList.add('show');
+
+            if (this.hudTimer) clearTimeout(this.hudTimer);
+            this.hudTimer = setTimeout(() => {
+                this.hudToast.classList.remove('show');
+            }, 3000);
+        }
+
+        /* -------------------------------------------------------------------------- */
+        /* Helpers & Storage                                                          */
+        /* -------------------------------------------------------------------------- */
+
+        getColorAtPosition(x, y) {
+            try {
+                // Temporarily hide circle so elementFromPoint sees real element
+                if (this.cursorCircle) this.cursorCircle.style.display = 'none';
+                const element = document.elementFromPoint(x, y);
+                if (this.cursorCircle && this.colorPickerActive) this.cursorCircle.style.display = 'block';
+
+                if (element) {
+                    const styles = window.getComputedStyle(element);
+
+                    // Check background color
+                    if (styles.backgroundColor && styles.backgroundColor !== 'rgba(0, 0, 0, 0)' && styles.backgroundColor !== 'transparent') {
+                        return this.convertColor(styles.backgroundColor);
+                    }
+
+                    // Check gradient
+                    if (styles.backgroundImage && styles.backgroundImage.includes('gradient')) {
+                        const match = styles.backgroundImage.match(/(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|hsl[a]?\([^)]+\))/);
+                        if (match) return this.convertColor(match[1]);
+                    }
+
+                    // Check text color if element has text
+                    if (element.textContent && element.textContent.trim()) {
+                        return this.convertColor(styles.color);
+                    }
+
+                    // Traverse parents for background
+                    let parent = element.parentElement;
+                    while (parent && parent !== document.documentElement) {
+                        const pStyles = window.getComputedStyle(parent);
+                        if (pStyles.backgroundColor && pStyles.backgroundColor !== 'rgba(0, 0, 0, 0)' && pStyles.backgroundColor !== 'transparent') {
+                            return this.convertColor(pStyles.backgroundColor);
+                        }
+                        parent = parent.parentElement;
+                    }
+                }
+            } catch (err) {
+                console.warn('Picky: Error sampling color:', err);
+            }
+
+            return { hex: '#000000', rgb: 'rgb(0, 0, 0)', hsl: 'hsl(0, 0%, 0%)' };
+        }
+
+        convertColor(colorStr) {
+            const dummy = document.createElement('div');
+            dummy.style.color = colorStr;
+            document.documentElement.appendChild(dummy);
+            const computed = window.getComputedStyle(dummy).color;
+            document.documentElement.removeChild(dummy);
+
+            const match = computed.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+            if (!match) {
+                return { hex: '#000000', rgb: 'rgb(0, 0, 0)', hsl: 'hsl(0, 0%, 0%)' };
+            }
+
+            const r = Math.min(255, Math.max(0, parseInt(match[1], 10)));
+            const g = Math.min(255, Math.max(0, parseInt(match[2], 10)));
+            const b = Math.min(255, Math.max(0, parseInt(match[3], 10)));
+
+            const hex = '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+            const rgb = `rgb(${r}, ${g}, ${b})`;
+            const hsl = this.rgbToHsl(r, g, b);
+
+            return { hex, rgb, hsl };
+        }
+
+        rgbToHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            let h, s, l = (max + min) / 2;
+
+            if (max === min) {
+                h = s = 0;
+            } else {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+                    case g: h = ((b - r) / d + 2) / 6; break;
+                    case b: h = ((r - g) / d + 4) / 6; break;
+                }
+            }
+            return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+        }
+
+        extractTypography(element) {
+            const styles = window.getComputedStyle(element);
+            const colorData = this.convertColor(styles.color);
+
+            return {
+                fontFamily: styles.fontFamily || 'sans-serif',
+                fontSize: styles.fontSize || '16px',
+                fontWeight: styles.fontWeight || '400',
+                lineHeight: styles.lineHeight || 'normal',
+                letterSpacing: styles.letterSpacing || 'normal',
+                textTransform: styles.textTransform || 'none',
+                color: colorData.hex,
+                timestamp: Date.now()
+            };
+        }
+
+        async copyText(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (e) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.documentElement.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.documentElement.removeChild(textarea);
+            }
+        }
+
+        async saveColor(colorData) {
+            if (!chrome.storage || !chrome.storage.local) return;
+            try {
+                const data = await chrome.storage.local.get(['colorHistory']);
+                const history = data.colorHistory || [];
+                const filtered = history.filter(item => item.hex.toLowerCase() !== colorData.hex.toLowerCase());
+                const updated = [{ ...colorData, timestamp: Date.now() }, ...filtered].slice(0, 36);
+
+                await chrome.storage.local.set({
+                    colorHistory: updated,
+                    latestPick: { type: 'color', data: colorData }
+                });
+            } catch (err) {
+                console.warn('Picky: Error saving color history:', err);
+            }
+        }
+
+        async saveTypography(typoData) {
+            if (!chrome.storage || !chrome.storage.local) return;
+            try {
+                const data = await chrome.storage.local.get(['typographyHistory']);
+                const history = data.typographyHistory || [];
+                const filtered = history.filter(item => item.fontFamily !== typoData.fontFamily || item.fontSize !== typoData.fontSize);
+                const updated = [typoData, ...filtered].slice(0, 20);
+
+                await chrome.storage.local.set({
+                    typographyHistory: updated,
+                    latestPick: { type: 'typography', data: typoData }
+                });
+            } catch (err) {
+                console.warn('Picky: Error saving typography history:', err);
+            }
+        }
+
+        deactivateAll() {
+            if (this.colorPickerActive) this.toggleColorPicker(false);
+            if (this.typographyPickerActive) this.toggleTypographyPicker(false);
         }
     }
 
-    sendMessage(message) {
-        chrome.runtime.sendMessage(message);
-    }
-}
-
-// Initialize the content script
-new PickyContentScript();
+    new PickyContentScript();
+})();

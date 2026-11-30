@@ -3,35 +3,128 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Picky - Color & Typography Picker</title>
+    <title>Picky - Color & Typography Inspector</title>
     <link rel="stylesheet" href="popup.css">
-    <script defer src="vendor/alpine.min.js"></script>
 </head>
 <body>
-    <div x-data="pickyApp()" 
-         x-init="init()"
-         class="picky-popup">
-        
-        <!-- Main Content -->
-        <main class="picky-main">
-            <!-- Color Picker Block -->
-            <div class="picky-block" 
-                 :class="{ 'active': activePicker === 'color' }"
-                 @click="activateColorPicker()">
-                <div class="block-icon">
-                    <img src="icons/color-picker-24.png" alt="Color Picker" class="icon-image">
+    <div class="picky-app">
+        <!-- Top Navigation Bar -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-logo">
+                    <img src="icons/icon32.png" alt="Picky" width="20" height="20">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">Picky</span>
+                    <span class="brand-badge">v1.0.0</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button type="button" id="btn-export" class="icon-btn" title="Export Palette (CSS Variables)" aria-label="Export Palette">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                </button>
+                <button type="button" id="btn-clear-history" class="icon-btn" title="Clear History" aria-label="Clear History">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Trigger Actions -->
+        <section class="tools-grid">
+            <button type="button" id="btn-pick-color" class="tool-card">
+                <div class="tool-icon-wrap color-accent">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m2 22 1-1h3l9-9"/>
+                        <path d="M3 21v-3l9-9"/>
+                        <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9"/>
+                        <path d="m14 7 3 3"/>
+                    </svg>
+                </div>
+                <div class="tool-content">
+                    <div class="tool-title-row">
+                        <span class="tool-title">Pick Color</span>
+                        <span class="shortcut-tag">Alt+Shift+C</span>
+                    </div>
+                    <span class="tool-desc">Pixel eye-dropper or DOM loupe</span>
+                </div>
+            </button>
+
+            <button type="button" id="btn-inspect-typography" class="tool-card">
+                <div class="tool-icon-wrap typo-accent">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 7 4 4 20 4 20 7"/>
+                        <line x1="9" y1="20" x2="15" y2="20"/>
+                        <line x1="12" y1="4" x2="12" y2="20"/>
+                    </svg>
+                </div>
+                <div class="tool-content">
+                    <div class="tool-title-row">
+                        <span class="tool-title">Inspect Font</span>
+                        <span class="shortcut-tag">Alt+Shift+T</span>
+                    </div>
+                    <span class="tool-desc">Analyze font family, size & CSS</span>
+                </div>
+            </button>
+        </section>
+
+        <!-- Active / Latest Pick Card -->
+        <section id="latest-card" class="inspect-panel hidden">
+            <!-- Dynamically populated by popup.js -->
+        </section>
+
+        <!-- History Tabs & Container -->
+        <section class="history-section">
+            <div class="history-tabs">
+                <button type="button" class="tab-btn active" data-tab="colors">
+                    <span>Colors</span>
+                    <span id="badge-color-count" class="tab-count">0</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="typography">
+                    <span>Typography</span>
+                    <span id="badge-typo-count" class="tab-count">0</span>
+                </button>
+            </div>
+
+            <!-- Colors History Pane -->
+            <div id="pane-colors" class="tab-pane active">
+                <div id="palette-grid" class="palette-grid">
+                    <!-- Color swatches -->
+                </div>
+                <div id="colors-empty" class="empty-state">
+                    <p class="empty-text">No colors picked yet. Click "Pick Color" to sample from any webpage.</p>
                 </div>
             </div>
 
-            <!-- Typography Block -->
-            <div class="picky-block" 
-                 :class="{ 'active': activePicker === 'typography' }"
-                 @click="activateTypographyPicker()">
-                <div class="block-icon">
-                    <img src="icons/typography-picker-24.png" alt="Typography Picker" class="icon-image">
+            <!-- Typography History Pane -->
+            <div id="pane-typography" class="tab-pane">
+                <div id="typography-list" class="typography-list">
+                    <!-- Typography items -->
+                </div>
+                <div id="typography-empty" class="empty-state">
+                    <p class="empty-text">No typography inspected yet. Click "Inspect Font" to inspect text styling.</p>
                 </div>
             </div>
-        </main>
+        </section>
+
+        <!-- Status / Instructions Footer -->
+        <footer class="app-footer">
+            <span class="footer-hint">Press <kbd>Esc</kbd> anytime on page to cancel</span>
+        </footer>
+
+        <!-- Toast Feedback Notification -->
+        <div id="toast" class="toast" role="status" aria-live="polite">
+            <svg class="svg-icon toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span id="toast-message" class="toast-message">Copied to clipboard</span>
+        </div>
     </div>
 
     <script src="popup.js"></script>

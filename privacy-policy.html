@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy - Picky Extension</title>
+    <style>
+        :root {
+            --bg: #09090b;
+            --surface: #18181b;
+            --border: #27272a;
+            --text-main: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --accent: #6366f1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 36px;
+        }
+        h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; color: #fff; }
+        .date { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+        h2 { font-size: 18px; font-weight: 600; margin-top: 24px; margin-bottom: 12px; color: var(--accent); }
+        p, li { font-size: 14px; color: var(--text-muted); margin-bottom: 12px; }
+        ul { padding-left: 20px; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+        th, td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+        th { background: #27272a; color: #fff; }
+        code { font-family: monospace; background: #27272a; padding: 2px 5px; border-radius: 4px; color: #e4e4e7; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Privacy Policy for Picky</h1>
+        <div class="date">Last Updated: November 30, 2026</div>
+
+        <h2>1. Overview & Single Purpose</h2>
+        <p>Picky is an interactive web page color picker and typography inspector built for developers and designers. It operates on-demand only when invoked by the user.</p>
+
+        <h2>2. Data Collection and Usage</h2>
+        <p><strong>Picky does not collect, record, track, transmit, or share any personal information, telemetry, analytics, or user browsing activity.</strong></p>
+        <ul>
+            <li><strong>Zero External Requests:</strong> Picky makes zero network calls to external servers or remote endpoints. All operations happen entirely within your local browser.</li>
+            <li><strong>Local-First Storage:</strong> Color and typography inspection histories are stored locally using <code>chrome.storage.local</code> on your device. You can clear this data at any time directly in the extension popup.</li>
+            <li><strong>Clipboard:</strong> Picky writes values (HEX, RGB, HSL, CSS) to the clipboard only when you explicitly select a value to copy. It never reads or monitors your existing clipboard contents.</li>
+        </ul>
+
+        <h2>3. Permissions & Justification</h2>
+        <table>
+            <thead>
+                <tr><th>Permission</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+                <tr><td><code>activeTab</code></td><td>Accesses the currently active web page only when you trigger Picky via popup or keyboard shortcut.</td></tr>
+                <tr><td><code>scripting</code></td><td>Dynamically injects the loupe and inspector overlay on the active tab upon user activation.</td></tr>
+                <tr><td><code>storage</code></td><td>Saves your recent color palette and typography history locally on your device.</td></tr>
+            </tbody>
+        </table>
+
+        <h2>4. Contact</h2>
+        <p>For questions or assistance regarding Picky, please refer to our project repository.</p>
+    </div>
+</body>
+</html>
