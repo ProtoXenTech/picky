@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1400px;
+      height: 560px;
+      overflow: hidden;
+      background: #09090b;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 60px 120px;
+      position: relative;
+      color: #f4f4f5;
+    }
+    .ambient-1 {
+      position: absolute;
+      top: -100px;
+      left: 140px;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .ambient-2 {
+      position: absolute;
+      bottom: -80px;
+      right: 180px;
+      width: 550px;
+      height: 550px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(236, 72, 153, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .grid {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .left {
+      max-width: 680px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(39, 39, 42, 0.8);
+      border: 1px solid #3f3f46;
+      border-radius: 9999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #a1a1aa;
+      width: fit-content;
+    }
+    .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    h1 {
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #ffffff 40%, #a1a1aa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .accent {
+      background: linear-gradient(135deg, #818cf8 0%, #ec4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p { font-size: 19px; color: #a1a1aa; line-height: 1.5; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .tag { background: #18181b; border: 1px solid #27272a; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; color: #e4e4e7; }
+    .right {
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      width: 360px;
+      background: rgba(24, 24, 27, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-top { display: flex; align-items: center; gap: 12px; }
+    .card-logo { width: 40px; height: 40px; border-radius: 8px; }
+    .card-title { font-size: 16px; font-weight: 700; color: #fff; }
+    .card-sub { font-size: 11px; color: #71717a; font-family: monospace; }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #27272a80;
+      border: 1px solid #3f3f46;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .sq { width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #ec4899); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); flex-shrink: 0; }
+    .sw-hex { font-family: monospace; font-size: 15px; font-weight: 700; color: #fff; }
+    .sw-rgb { font-family: monospace; font-size: 11px; color: #a1a1aa; }
+    .typo { background: #18181b; border: 1px solid #27272a; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #f472b6; }
+  </style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="ambient-1"></div>
+  <div class="ambient-2"></div>
+  <div class="left">
+    <div class="badge"><span class="badge-dot"></span> Chrome Web Store Extension</div>
+    <h1>Picky <br><span class="accent">Color & Typography Inspector</span></h1>
+    <p>Precision pixel sampling, live font analysis, and instant one-click CSS exports right from your browser.</p>
+    <div class="tags">
+      <div class="tag">Loupe EyeDropper</div>
+      <div class="tag">Font Inspector</div>
+      <div class="tag">WCAG 2.1 Contrast</div>
+      <div class="tag">Local Palette History</div>
+      <div class="tag">100% Private</div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="card">
+      <div class="card-top">
+        <img src="icon-512.png" alt="Picky" class="card-logo">
+        <div>
+          <div class="card-title">Picky</div>
+          <div class="card-sub">v1.0.0 • Manifest V3</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="sq"></div>
+        <div>
+          <div class="sw-hex">#6366F1</div>
+          <div class="sw-rgb">rgb(99, 102, 241)</div>
+        </div>
+      </div>
+      <div class="typo">Inter Display • 24px / 600 SemiBold</div>
+    </div>
+  </div>
+</body>
+</html>

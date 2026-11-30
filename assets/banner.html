@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1280px;
+      height: 640px;
+      overflow: hidden;
+      background: #09090b;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 80px 100px;
+      position: relative;
+      color: #f4f4f5;
+    }
+
+    /* Ambient Glow Backgrounds */
+    .glow-indigo {
+      position: absolute;
+      top: -120px;
+      left: 100px;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, rgba(99, 102, 241, 0) 70%);
+      pointer-events: none;
+    }
+
+    .glow-pink {
+      position: absolute;
+      bottom: -100px;
+      right: 150px;
+      width: 550px;
+      height: 550px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(236, 72, 153, 0.18) 0%, rgba(236, 72, 153, 0) 70%);
+      pointer-events: none;
+    }
+
+    /* Grid pattern overlay */
+    .grid-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* Left Content Column */
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 620px;
+      z-index: 10;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(39, 39, 42, 0.8);
+      border: 1px solid #3f3f46;
+      border-radius: 9999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #a1a1aa;
+      width: fit-content;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+    }
+
+    .title {
+      font-size: 58px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #ffffff 30%, #a1a1aa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .highlight-text {
+      background: linear-gradient(135deg, #818cf8 0%, #ec4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 20px;
+      line-height: 1.5;
+      color: #a1a1aa;
+      font-weight: 400;
+    }
+
+    .features-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .feat-tag {
+      background: #18181b;
+      border: 1px solid #27272a;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e4e4e7;
+    }
+
+    /* Right Preview Column */
+    .hero-right {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-card {
+      width: 380px;
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(99, 102, 241, 0.2);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .card-meta {
+      font-size: 12px;
+      color: #71717a;
+      font-family: monospace;
+    }
+
+    .swatch-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: #27272a80;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .color-square {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+      flex-shrink: 0;
+    }
+
+    .swatch-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .swatch-hex {
+      font-family: monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.05em;
+    }
+
+    .swatch-rgb {
+      font-family: monospace;
+      font-size: 12px;
+      color: #a1a1aa;
+    }
+
+    .wcag-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.15);
+      padding: 2px 8px;
+      border-radius: 4px;
+      width: fit-content;
+      margin-top: 2px;
+    }
+
+    .typo-sample {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .typo-font-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f472b6;
+    }
+
+    .typo-font-specs {
+      font-family: monospace;
+      font-size: 11px;
+      color: #a1a1aa;
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-overlay"></div>
+  <div class="glow-indigo"></div>
+  <div class="glow-pink"></div>
+
+  <!-- Left Column -->
+  <div class="hero-left">
+    <div class="badge-pill">
+      <span class="badge-dot"></span>
+      Chrome Extension (Manifest V3)
+    </div>
+
+    <h1 class="title">
+      Picky <br>
+      <span class="highlight-text">Precision Inspector</span>
+    </h1>
+
+    <p class="subtitle">
+      Pixel-accurate color sampling, live typography inspection, and one-click CSS exports right from your browser.
+    </p>
+
+    <div class="features-row">
+      <div class="feat-tag">Loupe EyeDropper</div>
+      <div class="feat-tag">Font Inspector</div>
+      <div class="feat-tag">WCAG 2.1 Contrast</div>
+      <div class="feat-tag">Local Palette History</div>
+      <div class="feat-tag">100% Private</div>
+    </div>
+  </div>
+
+  <!-- Right Preview Card -->
+  <div class="hero-right">
+    <div class="preview-card">
+      <div class="card-header">
+        <div class="logo-group">
+          <img src="icon-512.png" alt="Picky Logo" class="logo-img">
+          <div>
+            <div class="card-title">Picky</div>
+            <div class="card-meta">v1.0.0 • activeTab</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="swatch-box">
+        <div class="color-square"></div>
+        <div class="swatch-details">
+          <div class="swatch-hex">#6366F1</div>
+          <div class="swatch-rgb">rgb(99, 102, 241)</div>
+          <div class="wcag-tag">✓ WCAG AAA (8.4:1)</div>
+        </div>
+      </div>
+
+      <div class="typo-sample">
+        <div class="typo-font-name">Inter Display • SemiBold</div>
+        <div class="typo-font-specs">24px / 32px • Letter Spacing -0.02em</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
