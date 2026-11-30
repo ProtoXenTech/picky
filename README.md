@@ -39,54 +39,62 @@
 | **Languages** | Vanilla JavaScript (ES2022+), CSS3, HTML5 |
 | **Security & CSP** | Zero dynamic code evaluation (`eval` / `new Function`), 100% CSP compliant |
 | **Permissions** | `activeTab`, `scripting`, `storage` (Least-Privilege Model) |
-| **Dependencies** | 0 external runtime dependencies |
+| **Testing** | Node.js Test Runner (`node:test`, `node:assert`) |
 
 ---
 
-## Local Installation & Testing
+## Local Installation & Development
 
-1. Clone or download this repository:
+1. Clone this repository:
    ```bash
    git clone https://github.com/ProtoXenTech/picky.git
+   cd picky
    ```
 2. Open Google Chrome and navigate to `chrome://extensions`.
 3. Toggle on **Developer mode** in the top right corner.
-4. Click **Load unpacked** and select the project directory.
+4. Click **Load unpacked** and select the `extension/` directory.
 5. Click the Picky icon in your browser toolbar or press `Alt+Shift+C` to start inspecting!
 
 ---
 
-## Chrome Web Store Submission
+## Commands & Scripts
 
-See [STORE_LISTING.md](STORE_LISTING.md) for full metadata, reviewer justifications, and step-by-step submission instructions.
-
-To generate a clean production submission package:
 ```bash
-./build-zip.sh
+# Run automated validation test suite
+pnpm test
+
+# Build and package Chrome Web Store zip distribution
+pnpm run build
 ```
-This generates `dist/picky-v1.0.0.zip` ready to upload to the Chrome Web Store Developer Dashboard.
+
+The build script validates the manifest and assets, producing `dist/picky-v1.0.0.zip` ready for the Chrome Web Store.
 
 ---
 
 ## Repository Structure
 
 ```text
-├── assets/                  # High-resolution logos, banners, and promo tiles
+├── extension/               # Chrome Extension runtime (Load unpacked here)
+│   ├── manifest.json        # Manifest V3 specification
+│   ├── background.js        # Background service worker & shortcut listener
+│   ├── content.js           # On-page color loupe & typography inspector
+│   ├── content.css          # Injected overlays, crosshairs & HUD toast
+│   ├── popup.html           # Modern popup interface
+│   ├── popup.js             # Reactive popup state & storage logic
+│   ├── popup.css            # Dark Zinc design system
+│   └── assets/              # Extension runtime icons (16, 32, 48, 128 px)
+├── assets/                  # Brand assets, banners, and promo tiles
 │   ├── banner.png           # 1280x640 GitHub banner & promo image
 │   ├── icon-512.png         # 512x512 High-res master icon
 │   ├── logo.svg             # Vector master logo
 │   ├── promo-marquee.png    # 1400x560 Chrome Web Store Marquee Tile
 │   └── promo-small.png      # 440x280 Chrome Web Store Small Promo Tile
-├── icons/                   # Extension icons (16, 32, 48, 128 px)
-├── background.js            # Manifest V3 service worker & command router
-├── content.js               # On-page color loupe & typography inspector
-├── content.css              # Injected overlay styling & HUD toast
-├── popup.html               # Extension popup layout (Vanilla JS)
-├── popup.js                 # Popup reactive state & storage management
-├── popup.css                # Dark Zinc modern design system
-├── manifest.json            # Manifest V3 configuration
-├── build-zip.sh             # Production packaging script
-├── PRIVACY_POLICY.md        # Privacy Policy documentation
+├── scripts/                 # Automation & packaging scripts
+│   └── package-extension.js # Extension validator and zip packager
+├── tests/                   # Automated test suite (node:test)
+│   └── extension.test.js    # Manifest, permission, and asset integrity tests
+├── dist/                    # Built production zip archives
+├── PRIVACY.md               # User privacy documentation
 ├── privacy-policy.html      # Hostable standalone privacy policy
 └── STORE_LISTING.md         # Chrome Web Store copy-paste listing guide
 ```
@@ -102,4 +110,4 @@ This generates `dist/picky-v1.0.0.zip` ready to upload to the Chrome Web Store D
 
 ## License
 
-[MIT License](LICENSE) © 2026 ProtoXenTech
+[MIT License](LICENSE) © 2026 ProtoXen
