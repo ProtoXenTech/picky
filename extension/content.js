@@ -1,6 +1,6 @@
 /**
  * Picky - Content Script
- * Transparent circle target, live color preview, typography inspector, and HUD feedback.
+ * Thin transparent circle target, hidden OS cursor, true pixel sampling, live preview, and click-to-copy.
  */
 
 (() => {
@@ -13,6 +13,7 @@
             this.colorPickerActive = false;
             this.typographyPickerActive = false;
             this.cursorCircle = null;
+            this.centerPoint = null;
             this.previewSwatch = null;
             this.previewHex = null;
             this.previewRgb = null;
@@ -21,7 +22,11 @@
             this.hudTimer = null;
             this.hoveredElement = null;
             this.lastMoveTime = 0;
-            this.THROTTLE_MS = 20;
+            this.THROTTLE_MS = 16;
+            this.captureCanvas = null;
+            this.captureCtx = null;
+            this.dpr = window.devicePixelRatio || 1;
+            this.scrollTimer = null;
 
             this.init();
         }
@@ -34,13 +39,21 @@
                 return true;
             });
 
-            // Escape key cancels all pickers
+            // Escape key cancels pickers
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && (this.colorPickerActive || this.typographyPickerActive)) {
                     this.deactivateAll();
                     this.showHudToast('Picky', 'Inspector cancelled', null);
                 }
             });
+
+            // Re-capture on scroll while picker active
+            window.addEventListener('scroll', () => {
+                if (this.colorPickerActive) {
+                    if (this.scrollTimer) clearTimeout(this.scrollTimer);
+                    this.scrollTimer = setTimeout(() => this.captureViewport(), 150);
+                }
+            }, { passive: true });
 
             // Pre-create UI elements
             this.createCursorCircle();
@@ -63,18 +76,25 @@
         }
 
         /* -------------------------------------------------------------------------- */
-        /* Color Picker: Transparent Target + Live Preview + Click to Copy            */
+        /* Color Picker: Thin Transparent Target + True Pixel Center + Click-to-Copy  */
         /* -------------------------------------------------------------------------- */
 
         toggleColorPicker(active) {
             this.colorPickerActive = active;
             if (active) {
                 if (this.typographyPickerActive) this.toggleTypographyPicker(false);
+                document.documentElement.classList.add('picky-picker-active');
+                document.body.classList.add('picky-picker-active');
                 this.showCursorCircle();
+                this.captureViewport();
                 this.bindColorListeners();
             } else {
+                document.documentElement.classList.remove('picky-picker-active');
+                document.body.classList.remove('picky-picker-active');
                 this.hideCursorCircle();
                 this.unbindColorListeners();
+                this.captureCanvas = null;
+                this.captureCtx = null;
             }
         }
 
@@ -89,7 +109,7 @@
                     <div class="picky-crosshair-b"></div>
                     <div class="picky-crosshair-l"></div>
                     <div class="picky-crosshair-r"></div>
-                    <div class="picky-target-center"></div>
+                    <div class="picky-target-center" id="picky-target-center"></div>
                 </div>
                 <div id="picky-preview-badge">
                     <div class="picky-preview-swatch" id="picky-preview-swatch"></div>
@@ -100,23 +120,45 @@
                 </div>
             `;
             document.documentElement.appendChild(this.cursorCircle);
+            this.centerPoint = this.cursorCircle.querySelector('#picky-target-center');
             this.previewSwatch = this.cursorCircle.querySelector('#picky-preview-swatch');
             this.previewHex = this.cursorCircle.querySelector('#picky-preview-hex');
             this.previewRgb = this.cursorCircle.querySelector('#picky-preview-rgb');
+        }
+
+        captureViewport() {
+            try {
+                chrome.runtime.sendMessage({ action: 'captureTab' }, (response) => {
+                    if (response && response.dataUrl) {
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = img.width;
+                            canvas.height = img.height;
+                            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                            ctx.drawImage(img, 0, 0);
+                            this.captureCanvas = canvas;
+                            this.captureCtx = ctx;
+                            this.dpr = window.devicePixelRatio || 1;
+                        };
+                        img.src = response.dataUrl;
+                    }
+                });
+            } catch (err) {
+                console.warn('Picky: Viewport capture fallback active');
+            }
         }
 
         showCursorCircle() {
             if (this.cursorCircle) {
                 this.cursorCircle.style.display = 'block';
             }
-            document.body.style.cursor = 'crosshair';
         }
 
         hideCursorCircle() {
             if (this.cursorCircle) {
                 this.cursorCircle.style.display = 'none';
             }
-            document.body.style.cursor = '';
         }
 
         bindColorListeners() {
@@ -139,9 +181,9 @@
         handleColorMouseMove(e) {
             if (!this.colorPickerActive || !this.cursorCircle) return;
 
-            // Align 56px circle center exactly at cursor position (offset -28px)
-            this.cursorCircle.style.left = `${e.clientX - 28}px`;
-            this.cursorCircle.style.top = `${e.clientY - 28}px`;
+            // Align 48px circle center precisely at cursor position (offset -24px)
+            this.cursorCircle.style.left = `${e.clientX - 24}px`;
+            this.cursorCircle.style.top = `${e.clientY - 24}px`;
 
             const now = performance.now();
             if (now - this.lastMoveTime < this.THROTTLE_MS) return;
@@ -149,6 +191,9 @@
 
             const color = this.getColorAtPosition(e.clientX, e.clientY);
             if (color && color.hex) {
+                // Update center point color
+                if (this.centerPoint) this.centerPoint.style.backgroundColor = color.hex;
+                // Update preview badge
                 if (this.previewSwatch) this.previewSwatch.style.backgroundColor = color.hex;
                 if (this.previewHex) this.previewHex.textContent = color.hex.toUpperCase();
                 if (this.previewRgb) this.previewRgb.textContent = color.rgb;
@@ -163,7 +208,7 @@
 
             const color = this.getColorAtPosition(e.clientX, e.clientY);
 
-            // Flash visual feedback
+            // Tactile flash feedback
             this.cursorCircle.classList.remove('flash');
             void this.cursorCircle.offsetWidth;
             this.cursorCircle.classList.add('flash');
@@ -171,10 +216,10 @@
             // Copy color code to clipboard
             await this.copyText(color.hex);
 
-            // Persist to local storage history
+            // Persist to local storage
             await this.saveColor(color);
 
-            // Display on-screen HUD toast feedback
+            // Show HUD toast notification
             this.showHudToast(`Copied ${color.hex.toUpperCase()} to clipboard`, `${color.rgb} • ${color.hsl}`, color.hex);
 
             // Deactivate picker
@@ -358,18 +403,38 @@
         }
 
         /* -------------------------------------------------------------------------- */
-        /* Color Sampling Engine                                                      */
+        /* True Pixel & DOM Color Sampling                                            */
         /* -------------------------------------------------------------------------- */
 
         getColorAtPosition(x, y) {
+            // 1. Primary: True Screen Pixel Sampling from Viewport Snapshot
+            if (this.captureCtx && this.captureCanvas) {
+                try {
+                    const sx = Math.round(x * this.dpr);
+                    const sy = Math.round(y * this.dpr);
+                    if (sx >= 0 && sx < this.captureCanvas.width && sy >= 0 && sy < this.captureCanvas.height) {
+                        const px = this.captureCtx.getImageData(sx, sy, 1, 1).data;
+                        if (px[3] > 0) {
+                            return this.rgbaToColor(px[0], px[1], px[2], px[3] / 255);
+                        }
+                    }
+                } catch (err) {
+                    console.warn('Picky: Viewport pixel buffer read fallback');
+                }
+            }
+
+            // 2. Secondary: High-Precision DOM Sampling Fallback
+            return this.getColorFromDOM(x, y);
+        }
+
+        getColorFromDOM(x, y) {
             try {
-                // Temporarily hide circle so elementFromPoint identifies underlying element
                 if (this.cursorCircle) this.cursorCircle.style.display = 'none';
                 const element = document.elementFromPoint(x, y);
                 if (this.cursorCircle && this.colorPickerActive) this.cursorCircle.style.display = 'block';
 
                 if (element) {
-                    // 1. Direct pixel sampling on Canvas
+                    // Canvas sampling
                     if (element instanceof HTMLCanvasElement) {
                         try {
                             const rect = element.getBoundingClientRect();
@@ -378,16 +443,14 @@
                             const ctx = element.getContext('2d');
                             if (ctx) {
                                 const px = ctx.getImageData((x - rect.left) * scaleX, (y - rect.top) * scaleY, 1, 1).data;
-                                if (px[3] > 0) {
-                                    return this.rgbaToColor(px[0], px[1], px[2], px[3] / 255);
-                                }
+                                return this.rgbaToColor(px[0], px[1], px[2], px[3] / 255);
                             }
                         } catch (e) {}
                     }
 
                     const styles = window.getComputedStyle(element);
 
-                    // 2. SVG fill & stroke
+                    // SVG Fill / Stroke
                     if (element instanceof SVGElement || element.closest('svg')) {
                         if (styles.fill && styles.fill !== 'none' && styles.fill !== 'transparent') {
                             return this.convertColor(styles.fill);
@@ -397,23 +460,24 @@
                         }
                     }
 
-                    // 3. Element Background Color
+                    // Element Background Color
                     if (styles.backgroundColor && styles.backgroundColor !== 'rgba(0, 0, 0, 0)' && styles.backgroundColor !== 'transparent') {
                         return this.convertColor(styles.backgroundColor);
                     }
 
-                    // 4. CSS Gradient
+                    // CSS Gradient
                     if (styles.backgroundImage && styles.backgroundImage.includes('gradient')) {
                         const match = styles.backgroundImage.match(/(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|hsl[a]?\([^)]+\))/);
                         if (match) return this.convertColor(match[1]);
                     }
 
-                    // 5. Text Color if element has text
-                    if (element.textContent && element.textContent.trim()) {
+                    // Leaf Text Element Color
+                    const isTextTag = /^(SPAN|A|P|H[1-6]|LABEL|STRONG|EM|B|I|CODE|SMALL)$/i.test(element.tagName);
+                    if (isTextTag && styles.color) {
                         return this.convertColor(styles.color);
                     }
 
-                    // 6. Traverse ancestors for background
+                    // Traverse Parents for Background
                     let parent = element.parentElement;
                     while (parent && parent !== document.documentElement) {
                         const pStyles = window.getComputedStyle(parent);
@@ -424,7 +488,7 @@
                     }
                 }
             } catch (err) {
-                console.warn('Picky: Error sampling color:', err);
+                console.warn('Picky: DOM sampling fallback:', err);
             }
 
             return { hex: '#000000', rgb: 'rgb(0, 0, 0)', hsl: 'hsl(0, 0%, 0%)' };

@@ -1,19 +1,27 @@
 /* Picky Extension - Injected Content Script Stylesheet */
 
-/* Transparent Circle Target */
+/* Completely hide default OS mouse cursor when color picker is active */
+html.picky-picker-active,
+html.picky-picker-active *,
+body.picky-picker-active,
+body.picky-picker-active * {
+    cursor: none !important;
+}
+
+/* Thin Transparent Circle Target (48px) */
 #picky-color-circle {
     position: fixed;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background: transparent !important;
-    border: 2px solid #ffffff;
-    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+    border: 1px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
     pointer-events: none;
     z-index: 2147483646;
     display: none;
     overflow: visible;
-    transition: transform 0.04s ease-out;
+    transition: transform 0.02s ease-out;
 }
 
 .picky-reticle-ring {
@@ -25,69 +33,70 @@
     background: transparent !important;
 }
 
-/* 4 Crosshairs pointing inward to target center */
+/* Thin Hairline Crosshairs (1px) */
 .picky-crosshair-t {
     position: absolute;
-    width: 1.5px;
-    height: 18px;
+    width: 1px;
+    height: 14px;
     background: #ffffff;
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
-    top: 4px;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
+    top: 3px;
     left: 50%;
     transform: translateX(-50%);
 }
 
 .picky-crosshair-b {
     position: absolute;
-    width: 1.5px;
-    height: 18px;
+    width: 1px;
+    height: 14px;
     background: #ffffff;
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
-    bottom: 4px;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
+    bottom: 3px;
     left: 50%;
     transform: translateX(-50%);
 }
 
 .picky-crosshair-l {
     position: absolute;
-    width: 18px;
-    height: 1.5px;
+    width: 14px;
+    height: 1px;
     background: #ffffff;
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
-    left: 4px;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
+    left: 3px;
     top: 50%;
     transform: translateY(-50%);
 }
 
 .picky-crosshair-r {
     position: absolute;
-    width: 18px;
-    height: 1.5px;
+    width: 14px;
+    height: 1px;
     background: #ffffff;
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
-    right: 4px;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
+    right: 3px;
     top: 50%;
     transform: translateY(-50%);
 }
 
-/* Open Center Target Ring (pixel under crosshairs is completely visible) */
+/* Dynamic Center Target Point (reflects sampled pixel color) */
 .picky-target-center {
     position: absolute;
-    width: 8px;
-    height: 8px;
-    border: 1.5px solid #ffffff;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
+    border: 1px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: transparent !important;
+    background-color: transparent;
+    transition: background-color 0.04s ease;
 }
 
 /* Live Floating Color Preview Badge */
 #picky-preview-badge {
     position: absolute;
-    top: 64px;
+    top: 56px;
     left: 50%;
     transform: translateX(-50%);
     background: #18181b;
@@ -104,14 +113,14 @@
 }
 
 .picky-preview-swatch {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
-    border: 1.5px solid #ffffff;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid #ffffff;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
     flex-shrink: 0;
     background-color: transparent;
-    transition: background-color 0.06s ease;
+    transition: background-color 0.04s ease;
 }
 
 .picky-preview-info {
@@ -143,8 +152,8 @@
         box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.8);
     }
     50% {
-        transform: scale(1.18);
-        box-shadow: 0 0 0 14px rgba(99, 102, 241, 0.4);
+        transform: scale(1.2);
+        box-shadow: 0 0 0 12px rgba(99, 102, 241, 0.4);
     }
     100% {
         transform: scale(1);
@@ -153,7 +162,7 @@
 }
 
 #picky-color-circle.flash {
-    animation: pickyFlash 0.35s ease-out;
+    animation: pickyFlash 0.3s ease-out;
 }
 
 /* Typography Hover Highlight */

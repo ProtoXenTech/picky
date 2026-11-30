@@ -1,6 +1,6 @@
 /**
  * Picky - Background Service Worker
- * Handles lifecycle, keyboard shortcuts, and programmatic injection relay.
+ * Handles lifecycle, keyboard shortcuts, viewport captures, and injection relay.
  */
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -15,6 +15,21 @@ chrome.runtime.onInstalled.addListener(async (details) => {
         if (!existing.typographyHistory) {
             await chrome.storage.local.set({ typographyHistory: [] });
         }
+    }
+});
+
+// Handle viewport capture requests from content script for true pixel-accurate color sampling
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'captureTab') {
+        const windowId = sender.tab ? sender.tab.windowId : undefined;
+        chrome.tabs.captureVisibleTab(windowId, { format: 'png' }, (dataUrl) => {
+            if (chrome.runtime.lastError) {
+                sendResponse({ error: chrome.runtime.lastError.message });
+            } else {
+                sendResponse({ dataUrl });
+            }
+        });
+        return true; // Keep message channel open for async response
     }
 });
 
